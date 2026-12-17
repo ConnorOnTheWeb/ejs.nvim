@@ -57,18 +57,20 @@ local function attach(bufnr)
             end
             local win = vim.api.nvim_get_current_win()
             local params = vim.lsp.util.make_position_params(win, client.offset_encoding)
-            client.request(
-              'textDocument/documentHighlight',
-              params,
-              function(err, result)
-                if err or not result then
-                  vim.lsp.util.buf_clear_references(attached_bufnr)
-                  return
-                end
-                vim.lsp.util.buf_highlight_references(attached_bufnr, result, client.offset_encoding)
-              end,
-              attached_bufnr
-            )
+            local function on_highlight(err, result)
+              if err or not result then
+                vim.lsp.util.buf_clear_references(attached_bufnr)
+                return
+              end
+              vim.lsp.util.buf_highlight_references(attached_bufnr, result, client.offset_encoding)
+            end
+            -- Neovim 0.11 made client methods take self (client:request);
+            -- the dot form was removed in 0.13. Keep the dot form for 0.10.
+            if vim.fn.has('nvim-0.11') == 1 then
+              client:request('textDocument/documentHighlight', params, on_highlight, attached_bufnr)
+            else
+              client.request('textDocument/documentHighlight', params, on_highlight, attached_bufnr)
+            end
           end,
         })
       end,
